@@ -36,7 +36,7 @@ That's it. The extension registers on next session start. Works in both Pi and O
 
 1. Start Pi or OMP. If a plugin has a newer version, a notice above the editor names it.
 2. Run `/maint-updates-check` to see every installed plugin against npm (read-only).
-3. Run `/maint-update-all` to update the stale ones after one confirmation.
+3. Run `/maint-update-all` to pick which stale ones to update (all ticked by default).
 
 ---
 
@@ -45,7 +45,7 @@ That's it. The extension registers on next session start. Works in both Pi and O
 - **Session-start notice** - when at least one plugin has a newer version published, a row above the editor names each stale plugin with its current and newest version, then points at `/maint-updates-check` for the rest. It disappears the moment you use the session - run any command or send a message - and on its own after 20 seconds, so it can never outlive the moment it was meant for. The host's built-in commands like `/plugin` fire no event an extension can see, so that deadline is what guarantees it always leaves. The list is capped at four rows, with the remainder counted, so a machine with many stale plugins gets a summary rather than a wall of text.
 - **Nothing can hide it** - the notice renders as a widget rather than a notification. The host *replaces* the status line when two plugins notify at once, so with a plain notification another plugin starting up could silently remove this one. A widget is a separate layer and is never overwritten.
 - **Always-fresh report** - `/maint-updates-check` asks the registry every time, so a release published minutes ago shows up. It prints every installed plugin with its installed version, the newest published version, and whether an update is available, then points at `/maint-update-all` when anything is stale. Each registry request gives up after 5 seconds, so a network that drops packets cannot freeze the command. If the registry does not answer for every plugin it falls back to the last known versions and says so (`⚠️ Could not reach the registry for every plugin: showing cached versions from 12 min ago`). Stale rows carry a `⬆️` and current ones a `·`, because the host paints every notification level the same grey. It writes no plugin files.
-- **Confirmed bulk update** - `/maint-update-all` lists every version delta *before* touching anything, asks for one confirmation, then rewrites the pin and lets the host's own installer do the work (`omp plugin install` under OMP, `npm install` under Pi).
+- **Selective bulk update** - `/maint-update-all` opens a checklist of every version delta *before* touching anything, all ticked. Untick the plugins you cannot update right now (`Space`, or `a` for all/none), then `Enter` or `Ctrl+S` to go; `Esc` cancels and nothing ticked updates nothing. Unticked plugins are not remembered and stay in the next startup notice. A host without custom dialogs falls back to one yes/no confirmation for all. It then rewrites the pin and lets the host's own installer do the work (`omp plugin install` under OMP, `npm install` under Pi).
 - **Per-plugin progress** - while the batch installs, an animated row above the editor reads `⠹ ⬆️ Updating 2/5 - <name>` and disappears when the run ends. Installing produces no output of its own, so without it a long update is an unexplained pause.
 - **Activating the update, per host** - after a successful update the session is still running the old plugin code, so both hosts ask `Reload now?` (Pi) or `Restart now?` (OMP), listing each plugin and the version it would activate. Declining is fine; `/reload` or `/restart` is named for later. On **Pi** the extension calls the host's own `reload()`. On **OMP** that call only re-opens the session file and `/reload-plugins` does not re-run an installed extension, and an extension cannot type `/restart` for you (a message sent from an extension goes to the model). So the extension does what omp's own `/restart` does: it shuts omp down through its normal teardown, then replaces the exiting process with the same command line plus `--resume <session file>`. Same terminal, same flags, same conversation - no keypress beyond the `Yes`. An agent turn still in flight is abandoned, as with `/restart`. The relaunch is only honoured within 15 seconds of the shutdown request, so a refused shutdown can never turn your own quit, minutes later, into a restart. Where it cannot be done safely the notice says `Run /restart to load it` instead: outside the terminal UI (under rpc, print or json mode `shutdown()` does not end the host), when the launch line cannot be rebuilt without guessing (a runtime flag from a source checkout, an unknown flag followed by a bare word), and when the conversation is not saved (`omp --no-session` after real chat), because a restart would come back empty while the dialog promised the session is kept.
 - **This plugin updates first** - when `maintain-plugins` itself is stale, `/maint-update-all` updates only it, because a newer release may carry the fix for upgrading everything else. The dialog lists the others as waiting. A one-shot marker is left behind (written when you accept the reload on Pi, straight after the update on OMP). The next session start - the reload on Pi, the restart on OMP - finds it and carries on with the remaining plugins under the new code: same confirmation, nothing is written without a yes, and the marker is ignored after 10 minutes. If you skip that and run `/maint-update-all` again, it warns that the installed version is ahead of the running one.
@@ -62,7 +62,7 @@ That's it. The extension registers on next session start. Works in both Pi and O
 | Command | What it does |
 |---|---|
 | `/maint-updates-check` | Check installed plugin versions against npm (read-only) |
-| `/maint-update-all` | Update every stale plugin, after showing the full delta and confirming |
+| `/maint-update-all` | Pick which stale plugins to update (all ticked), then update them |
 | `/maint-uninstall-plugin` | Remove an installed plugin: pick from a list, then confirm |
 
 ## Demos
@@ -71,7 +71,7 @@ That's it. The extension registers on next session start. Works in both Pi and O
 
 ![Check installed plugin versions against npm](https://raw.githubusercontent.com/plantaeart/maintain-plugins/main/assets/gifs/check.gif?v=0.6.3)
 
-**`/maint-update-all`** - the full update: confirmation, per-plugin progress, install, then the reload offer:
+**`/maint-update-all`** - the full update: checklist, per-plugin progress, install, then the reload offer:
 
 ![Update every stale plugin](https://raw.githubusercontent.com/plantaeart/maintain-plugins/main/assets/gifs/update.gif?v=0.6.3)
 

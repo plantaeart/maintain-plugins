@@ -34,6 +34,9 @@ bun run ci            # everything
 bun run lint          # oxlint
 bun run typecheck     # tsc --noEmit
 bun test              # unit + e2e
+# Not part of ci: anything drawn by ctx.ui.custom (the /maint-update-all checklist) is invisible
+# to the rpc e2e tests. Run the real-TUI scenarios too (needs network + tmux):
+#   bash .agents/skills/real-session-test/scripts/real-session.sh
 bun run validate:skills   # skills only
 ```
 

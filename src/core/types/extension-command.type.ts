@@ -22,7 +22,7 @@ export const EXTENSION_COMMAND_CATALOG: Record<
 	},
 	[ExtensionCommand.UPDATE_ALL]: {
 		command: ExtensionCommand.UPDATE_ALL,
-		description: "Update every stale plugin to its latest version",
+		description: "Pick which stale plugins to update (all ticked), then update them",
 		usage: "/maint-update-all",
 	},
 	[ExtensionCommand.UNINSTALL_PLUGIN]: {

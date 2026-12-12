@@ -145,10 +145,13 @@ Then, inside that session:
 |---|---|
 | session start | a row above the editor: `⬆️ 1 plugin update(s) available:` + the stale plugins |
 | `/maint-updates-check` | the banner clears, then `omp plugins (1 installed, 1 update available)` + `system-prompt-switch: 0.9.10 -> 0.10.0` |
-| `/maint-update-all` | confirm naming the delta, an animated progress row, then `✅ Updated 1 plugin(s)` and the reload offer |
-| decline the confirm | `Update cancelled.` and nothing written |
+| `/maint-update-all` | checklist naming each delta (all ticked), an animated progress row for the ticked ones, then `✅ Updated 1 plugin(s)` and the reload offer |
+| untick every row + Enter | `Nothing selected; no plugin was updated.` and nothing written |
+| `Esc` in the checklist | `Update cancelled.` and nothing written |
 
 The banner disappears on the first command or message — that is the design, not a glitch.
+
+For anything drawn by `ctx.ui.custom` (the `/maint-update-all` checklist) the rpc tests are blind, so run the real-TUI scenarios: `bash .agents/skills/real-session-test/scripts/real-session.sh`, or `manual-session.sh` to try it by hand in a throwaway sandbox (see the `real-session-test` skill).
 
 To see what the sandbox resolved afterwards:
 

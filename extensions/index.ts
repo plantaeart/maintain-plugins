@@ -21,6 +21,7 @@ import {
 	ExtensionEventType,
 } from "../src/core/types/extension-command.type";
 import { boxBanner } from "../src/core/banner";
+import { createChecklist } from "../src/core/multi-select";
 
 /** Widget slot for the update progress row; cleared when the run ends. */
 const PROGRESS_WIDGET_KEY = "maintain-plugins-progress";
@@ -258,19 +259,54 @@ export default function maintainPluginsExtension(pi: ExtensionAPI): void {
 		// Every version delta is shown before anything is written: this
 		// rewrites the host's plugin manifest, and a plugin pinned for a
 		// reason is the user's call, not this plugin's.
-		const summary = plan.updates.map((u) => `  ${staleRow(u)}`).join("\n");
-		const waiting =
-			plan.deferred.length > 0
-				? `\n\nUpdating ${SELF_NAME} first, so the new version upgrades the rest. ` +
-					`These update after the ${host === HostPlatform.Omp ? "restart" : "reload"}:\n${plan.deferred.map((u) => `  ${staleRow(u)}`).join("\n")}`
-				: "";
-		const confirmed = await ctx.ui.confirm(
-			"Update all plugins?",
-			`${plan.updates.length} plugin(s) will be updated:\n${summary}${waiting}\n\nA backup of the manifest is kept and restored automatically if an install fails.`,
-		);
-		if (!confirmed) {
-			ctx.ui.notify("Update cancelled.", "info");
-			return;
+		const waitingRows = plan.deferred.map((u) => `  ${staleRow(u)}`);
+		const when = host === HostPlatform.Omp ? "restart" : "reload";
+		const waiting = plan.deferred.length > 0 ? [`${SELF_NAME} updates first; these follow after the ${when}:`, ...waitingRows] : [];
+		// A checklist, every plugin ticked: one that cannot be updated right now
+		// (pinned, broken release) is unticked instead of cancelling the whole run.
+		// Hosts that cannot draw it get the all-or-nothing confirm. rpc mode
+		// still has a ui.custom that returns undefined without calling the
+		// factory, which is indistinguishable from Esc, so `shown` tells them apart.
+		let selected = checked;
+		let shown = false;
+		const picked =
+			typeof ctx.ui.custom === "function"
+				? await ctx.ui.custom<string[] | undefined>((tui, theme, _keybindings, done) => {
+						shown = true;
+						return createChecklist(
+							{
+								title: "Update which plugins?",
+								rows: plan.updates.map((u) => ({ id: u.name, label: staleRow(u) })),
+								note: waiting,
+							},
+							() => tui.requestRender(),
+							theme,
+							done,
+						);
+					})
+				: undefined;
+		if (shown) {
+			if (picked === undefined) {
+				ctx.ui.notify("Update cancelled.", "info");
+				return;
+			}
+			if (picked.length === 0) {
+				ctx.ui.notify("Nothing selected; no plugin was updated.", "info");
+				return;
+			}
+			// Unticked records are dropped, not flagged: applyUpdates plans again
+			// from what it is given, so the self-first rule still holds.
+			selected = checked.filter((record) => picked.includes(record.name));
+		} else {
+			const summary = plan.updates.map((u) => `  ${staleRow(u)}`).join("\n");
+			const confirmed = await ctx.ui.confirm(
+				"Update all plugins?",
+				`${plan.updates.length} plugin(s) will be updated:\n${summary}${waiting.length > 0 ? `\n\n${waiting.join("\n")}` : ""}\n\nA backup of the manifest is kept and restored automatically if an install fails.`,
+			);
+			if (!confirmed) {
+				ctx.ui.notify("Update cancelled.", "info");
+				return;
+			}
 		}
 
 		// A widget above the editor, not setWorkingMessage: the working
@@ -292,7 +328,7 @@ export default function maintainPluginsExtension(pi: ExtensionAPI): void {
 		paint();
 		const spinner = setInterval(paint, SPINNER_INTERVAL_MS);
 
-		const result = await applyUpdates(checked, {
+		const result = await applyUpdates(selected, {
 			pluginDirs: new Map([[host, pluginDir]]),
 			onProgress: (update, index, total) => {
 				text = `⬆️ Updating ${index}/${total} — ${update.name}`;

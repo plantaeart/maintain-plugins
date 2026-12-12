@@ -893,7 +893,7 @@ describe("omp terminal restart", () => {
 				await until(() => !/Working/.test(tui.screen()), "the agent to go idle", tui.describeScreen);
 
 				tui.send("/maint-update-all", "Enter");
-				const first = await tui.waitScreen(/Update all plugins\?/, "the first confirmation");
+				const first = await tui.waitScreen(/Update which plugins\?/, "the first confirmation");
 				expect(first).toContain(`${SELF}: ${SELF_PIN} -> ${SELF_LATEST}`);
 				expect(first).toContain("after the restart");
 				tui.send("Enter");
@@ -908,7 +908,7 @@ describe("omp terminal restart", () => {
 				// The extension in the new process consumed the marker, which is the
 				// proof that omp really restarted; the conversation is the proof that
 				// it came back on the same session.
-				const resumed = await tui.waitScreen(/Update all plugins\?/, "the continued update after the restart");
+				const resumed = await tui.waitScreen(/Update which plugins\?/, "the continued update after the restart");
 				expect(resumed).toContain(`${PACKAGE}: ${PIN} -> ${LATEST}`);
 				expect(resumed).not.toContain(`${SELF}: `);
 				expect(resumed).toContain("hello e2e");
@@ -941,7 +941,7 @@ describe("omp terminal restart", () => {
 				await until(() => !/Working/.test(tui.screen()), "the agent to go idle", tui.describeScreen);
 
 				tui.send("/maint-update-all", "Enter");
-				await tui.waitScreen(/Update all plugins\?/, "the confirmation");
+				await tui.waitScreen(/Update which plugins\?/, "the confirmation");
 				tui.send("Enter");
 
 				const done = await tui.waitScreen(/Run \/restart to load it/, "the manual restart hint");
